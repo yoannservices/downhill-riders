@@ -1,4 +1,4 @@
-/* Downhill Riders : boucle principale, scène, états (menu / descente / pause / résultats). */
+/* Ligne de Pente : boucle principale, scène, états (menu / descente / pause / résultats). */
 import * as THREE from 'three';
 import { FIXED_DT, diffById } from './core/config.js';
 import { clamp, lerp } from './core/rng.js';
@@ -105,7 +105,7 @@ function clearWorld() {
 const garageGround = (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 0.2, 40), new THREE.MeshStandardMaterial({ color: 0x20252d, roughness: 0.8 })); m.position.y = -0.1; m.receiveShadow = true; scene.add(m); return m; })();
 
 function toMenu() {
-  G.state = 'menu'; clearWorld(); hud.show(false); setBiome(menu.sel.biome); garageGround.visible = true; buildPlayer(); menu.show('main');
+  G.state = 'menu'; clearWorld(); hud.show(false); setBiome(menu.sel.biome); garageGround.visible = false; buildPlayer(); menu.show('main');
 }
 function toGarage() { G.state = 'menu'; clearWorld(); hud.show(false); garageGround.visible = true; buildPlayer(); menu.show('shop'); }
 
@@ -120,10 +120,11 @@ function startRun(sel) {
   G.run = new Run(sel.mode, diff); G.score = new Score(diff.mult); G.cps = new Checkpoints(track); G.objs = makeObjectives(track);
   G.trickSet = new Set(); G.longestRun = 0; G.crashT = 0; G.finishT = 0; G.acc = 0; G.ready = 1.6; G.ragdollOn = false; G.state = 'play'; G.paused = false;
   G.chunks.update(G.bike.pos.x, G.bike.pos.z, Infinity); renderer.compile(scene, camera); rig.init = false; rig.mode = Math.min(rig.mode, 2);
-  hud.mapOn = true; hud.show(true); hud.pop(track.biome.name + ' · ' + diff.name, 'Graine ' + sel.seed, diff.col); hud.el.map.hidden = false;
+  hud.mapOn = true; hud.show(true); hud.pop(track.biome.name + ' · ' + diff.name, 'Graine ' + sel.seed, '#e4ebe6'); hud.el.map.hidden = false;
 }
 
-function setPause(on) { if (G.state !== 'play' && !on) { return; } G.paused = on; if (on) menu.show('pause'); else menu.hide(); }
+function setPause(on) { if (G.state !== 'play' && !on) { return; } G.paused = on; hud.show(!on); if (on) menu.show('pause'); else menu.hide(); }
+document.getElementById('h-pause').onclick = () => setPause(!G.paused);
 
 function finishRun(finished, quit = false) {
   if (G.state !== 'play') return;
@@ -166,12 +167,12 @@ function handleEvents() {
       if (!tr.names.length && dist < 6) continue;
       tr.names.forEach((n) => G.trickSet.add(n.replace(/x\d+$/, '').replace(/^(Double|Triple) /, '')));
       for (const k of G.trickSet) if (/^(Frontflip|Backflip)/.test(k)) { /* clé normalisée par Tricks */ }
-      if (r) hud.pop(e.quality === 'sketchy' ? 'Limite…' : tr.names.length ? tr.names.map((n) => n.replace(/x\d+$/, '')).slice(-2).join(' + ') : dist > 6 ? `Saut de ${dist.toFixed(0)} m` : '', `+${r.pts}  ·  ${QTEXT[e.quality]}`, e.quality === 'perfect' ? '#35c759' : e.quality === 'sketchy' ? '#ffd23f' : '#fff');
+      if (r) hud.pop(e.quality === 'sketchy' ? 'Limite…' : tr.names.length ? tr.names.map((n) => n.replace(/x\d+$/, '')).slice(-2).join(' + ') : dist > 6 ? `Saut de ${dist.toFixed(0)} m` : '', `+${r.pts}  ·  ${QTEXT[e.quality]}`, e.quality === 'perfect' ? '#e4ebe6' : e.quality === 'sketchy' ? '#e4ebe6' : '#fff');
       checkObjectives(G.objs, { tricks: G.trickSet, longest: G.longestRun, finished: false, time: 0 }).forEach((o) => hud.toast('Objectif : ' + o.label + ' ✔'));
     } else if (e.type === 'crash') {
       sfx.crash(); rig.kick(0.4); G.crashT = 0.001; G.score.crash(run.free);
       const over = run.crash(); G.overAfterCrash = over; G.crashReason = e.reason;
-      hud.pop('CRASH', REASONS[e.reason] || '', '#ff5d5d');
+      hud.pop('CRASH', REASONS[e.reason] || '', '#e4ebe6');
       if (!G.ragdollOn) { startRagdoll(); }
     }
   }
@@ -187,7 +188,7 @@ function stopRagdoll() { frame.add(rider.group); rider.group.position.set(0, 0, 
 
 function respawn(manual) {
   const b = G.bike; stopRagdoll(); const cp = G.cps.point; b.respawn(cp); G.crashT = 0; G.tricks.reset();
-  if (manual) { G.score.crash(false); hud.pop('Point de contrôle', '', '#35c759'); } rig.init = false;
+  if (manual) { G.score.crash(false); hud.pop('Point de contrôle', '', '#e4ebe6'); } rig.init = false;
 }
 
 /* ───────── mise à jour d'une image de jeu ───────── */
@@ -217,7 +218,7 @@ function updatePlay(dt) {
   if (Input.pressed('map')) hud.toggleMap();
   if (Input.pressed('reset') && G.ready <= 0 && !b.crashed) respawn(true);
   readInput();
-  if (G.ready > 0) { G.ready -= dt; I.pedal = false; if (G.ready <= 0) hud.pop('PARTEZ !', '', '#35c759'); }
+  if (G.ready > 0) { G.ready -= dt; I.pedal = false; if (G.ready <= 0) hud.pop('PARTEZ !', '', '#e4ebe6'); }
   G.acc = Math.min(G.acc + dt, 0.08);
   while (G.acc >= FIXED_DT) { if (G.ready <= 0 || b.crashed) b.step(FIXED_DT, I); G.acc -= FIXED_DT; I.revert = false; }
   handleEvents();
@@ -226,10 +227,10 @@ function updatePlay(dt) {
     if (G.crashT > 1.9) { if (G.overAfterCrash) { finishRun(false); return; } respawn(false); }
   } else {
     run.tick(dt, b.speed > 1);
-    if (!b.grounded) { for (const t of G.tricks.update(b, dt)) { hud.pop(t.name, '+' + t.pts, '#ffd23f'); sfx.trick(); } }
+    if (!b.grounded) { for (const t of G.tricks.update(b, dt)) { hud.pop(t.name, '+' + t.pts, '#e4ebe6'); sfx.trick(); } }
     G.score.tick(dt, { speed: b.speed, manual: b.manual > 0.3 && b.grounded, rail: b.onRail, risky: b.risky, grounded: b.grounded });
     G.cps.update(b.s); if (G.cps.consumePassed()) { sfx.checkpoint(); hud.toast('Point de contrôle'); }
-    if (b.s >= track.length - 26 && !G.finishT) { G.finishT = 0.001; run.finish(); sfx.finish(); hud.pop('ARRIVÉE', fmtTime(run.time), '#35c759'); }
+    if (b.s >= track.length - 26 && !G.finishT) { G.finishT = 0.001; run.finish(); sfx.finish(); hud.pop('ARRIVÉE', fmtTime(run.time), '#e4ebe6'); }
     if (G.finishT) { G.finishT += dt; if (G.finishT > 2.2) { finishRun(true); return; } }
   }
   poseBike(dt);

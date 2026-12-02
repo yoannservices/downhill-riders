@@ -1,4 +1,6 @@
-# Downhill Riders
+# Ligne de Pente
+
+Ancien nom : Downhill Riders.
 
 VTT de descente freestyle façon Descenders : pistes générées à partir d'une graine, sauts, passerelles, rails, drops, tronçons techniques, lignes risquées, tricks, mode run à vies limitées, progression et boutique. Tout est généré par code : aucun modèle, aucune texture ni aucun son externe.
 
@@ -7,10 +9,10 @@ VTT de descente freestyle façon Descenders : pistes générées à partir d'une
 Aucune installation, aucun build : servir le dossier `web/` et ouvrir `loisirs/downhill-riders/`.
 
 ```bash
-python -m http.server 8000
+npx --yes http-server . -p 5180 -c-1 -o
 ```
 
-puis http://localhost:8000/loisirs/downhill-riders/
+puis http://localhost:5180/loisirs/downhill-riders/
 
 ## Commandes (clavier AZERTY, mêmes touches que Trottinette Freestyle)
 
@@ -65,6 +67,7 @@ Résumé de ce que fait le code, tenu à jour à chaque modification : le lire s
 
 - **Vélo** : `assets/models/enduro-dh.glb` (`src/main.js`).
 - **Caméras (C, `src/camera/CameraRig.js`)** : Troisième personne, Vue casque, Vue éloignée. En vue casque, `RiderModel.setFirstPerson` cache la tête, le cou, le sac, le buste, les bras et les mains du pilote.
+- **DA** : feuille de piste et topographie (passe 2, 2026-12-02). Fond vert-noir avec courbes de niveau générées, profil altimétrique au trait fin, titre en Barlow Condensed, texte en Barlow. Losanges de difficulté : seul usage de couleur. Choix de piste, garage, réglages, commandes et pause en fiches sombres sur grille. HUD en petits blocs sobres. Fichiers : `style.css`, `index.html`, `src/ui/Menu.js`, `src/ui/Shop.js`, `src/ui/Results.js`, `src/ui/Hud.js`. Pause : bouton `#h-pause` ; carte et boussole communes masquées.
 - **Sauvegarde** : `downhill-riders:v1`.
 
 ## Crédits des modèles 3D

@@ -1,11 +1,44 @@
-/* Menus : accueil, préparation de la descente (mode, biome, niveau, graine), commandes, réglages, pause. */
+/* Menus de Ligne de Pente : accueil sur fond de courbes de niveau, fiches sobres pour le choix de piste, le garage,
+   les réglages, les commandes et la pause. Les losanges de difficulté sont le seul usage de couleur. */
 import { DIFFS, BIOME_REP } from '../core/config.js';
 import { BIOMES, BIOME_IDS } from '../world/Biomes.js';
 import { save, persist } from '../core/save.js';
 import { biomeUnlocked, diffUnlocked, nextUnlock } from '../gameplay/Progression.js';
 import { randomSeedWord } from '../core/rng.js';
+import { Q, save as saveQ } from '../../../../assets/quality.js';
 import { renderShop } from './Shop.js';
 import { renderResults } from './Results.js';
+
+// codes de difficulté de piste : vert, bleu, rouge, noir (losanges)
+const PAINT = { green: '#5c9e4e', blue: '#4f7fbf', red: '#b8503f', black: '#15191a' };
+const losange = (id) => `<svg class="losange" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 15 8 8 15 1 8Z" fill="${PAINT[id] || PAINT.black}" stroke="#8a958e" stroke-width="${id === 'black' ? 1.2 : 0}"/></svg>`;
+const setting = (k, label, opts, cur) => `<div class="setting"><span>${label}</span><div class="seg" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-q="${k}" data-v="${v}" aria-pressed="${String(cur) === v}">${t}</button>`).join('')}</div></div>`;
+
+// courbes de niveau : fines, générées (aucun dessin figuratif)
+const CONTOURS = (() => {
+  const out = [];
+  for (let k = 0; k < 16; k++) {
+    const r0 = 60 + k * 44; let d = '';
+    for (let i = 0; i <= 72; i++) {
+      const t = (i / 72) * Math.PI * 2;
+      const rr = r0 * (1 + 0.09 * Math.sin(2 * t + k * 0.31) + 0.045 * Math.sin(5 * t + k * 0.67));
+      const x = 1180 + rr * 1.25 * Math.cos(t), y = 430 + rr * 0.82 * Math.sin(t);
+      d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    out.push(`<path d="${d}Z"/>`);
+  }
+  return `<svg class="contours" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="rgba(228,235,230,.085)" stroke-width="1">${out.join('')}</g></svg>`;
+})();
+
+// profil altimétrique : un trait fin, descendant, sans valeur inventée
+const PROFILE = (() => {
+  let d = '';
+  for (let i = 0; i <= 240; i++) {
+    const t = i / 240, y = 30 + 62 * t + 9 * Math.sin(t * 13) + 4 * Math.sin(t * 37);
+    d += (i ? 'L' : 'M') + (t * 1000).toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return `<svg viewBox="0 0 1000 110" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="109.5" x2="1000" y2="109.5" stroke="rgba(228,235,230,.2)" stroke-width="1"/><path d="${d}" fill="none" stroke="rgba(228,235,230,.6)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>`;
+})();
 
 const KEYS = [
   ['Z', 'Pédaler (en l\'air : frontflip)'], ['S', 'Frein arrière (en l\'air : backflip)'], ['F', 'Frein avant (attention à l\'endo)'], ['Q / D', 'Tourner (en l\'air : rotations 180 / 360)'],
@@ -17,27 +50,30 @@ const KEYS = [
 export class Menu {
   constructor(root, h) { this.root = root; this.h = h; this.sel = { mode: 'run', biome: 'forest', diff: 'green', seed: save.lastSeed || randomSeedWord() }; }
   hide() { this.root.hidden = true; this.root.innerHTML = ''; }
-  _open(clear = false) { this.root.hidden = false; this.root.className = 'overlay' + (clear ? ' clear' : ''); }
-  show(name, data) { this._open(name === 'shop'); this[name](data); }
+  _open() { this.root.hidden = false; this.root.className = 'overlay'; }
+  show(name, data) { this._open(); this[name](data); }
 
   main() {
     const nu = nextUnlock();
-    this.root.innerHTML = `<div class="card"><p class="eyebrow">Loisirs · Jeu de VTT</p><h1>Downhill<br><span>Riders</span></h1>
-      <p class="lede">Des descentes générées à partir d'une graine : sauts, passerelles, rails, drops, tronçons techniques et lignes risquées. Enchaîne les figures, ne tombe pas.</p>
-      <div class="stats"><span>Réputation <b>${Math.floor(save.rep)}</b></span><span>À dépenser <b>${Math.floor(save.cash)}</b></span><span>Descentes <b>${save.stats.runs}</b></span><span>Plus long saut <b>${save.stats.longestJump.toFixed(0)} m</b></span>${nu ? `<span>Prochain déblocage : <b>${nu.name}</b> à ${nu.rep}</span>` : ''}</div>
-      <div class="row"><button class="btn primary" data-a="setup">Descendre</button><button class="btn" data-a="shop">Garage</button><button class="btn ghost" data-a="settings">Audio &amp; effets</button></div></div>`;
+    this.root.classList.add('home');
+    this.root.innerHTML = `${CONTOURS}<div class="home-col">
+      <div><p class="kicker">Vtt de descente</p><h1>Ligne de Pente</h1></div>
+      <p class="lede">Choisis une piste, tiens ta trajectoire, va au bout de la descente.</p>
+      <nav class="home-actions"><button class="btn primary" data-a="setup">Jouer</button><button class="btn" data-a="shop">Garage</button><button class="btn" data-a="settings">Réglages</button><button class="btn" data-a="help">Commandes</button></nav>
+      <p class="stats-line">Réputation ${Math.floor(save.rep)} · À dépenser ${Math.floor(save.cash)} · Descentes ${save.stats.runs}</p>
+    </div><div class="profile" aria-hidden="true">${PROFILE}</div>`;
     this._bind();
   }
 
   setup() {
     const s = this.sel, bi = (id) => BIOMES[id], lock = (id) => !biomeUnlocked(id);
     if (lock(s.biome)) s.biome = 'forest'; if (!diffUnlocked(DIFFS.find((d) => d.id === s.diff))) s.diff = 'green';
-    this.root.innerHTML = `<div class="card"><p class="eyebrow">Nouvelle descente</p><h2>Prépare ta descente</h2>
-      <h3>Mode</h3><div class="grid"><button class="opt ${s.mode === 'run' ? 'sel' : ''}" data-mode="run"><b>Run</b><small>Vies limitées, un crash en coûte une. Fin de run = résultats.</small></button><button class="opt ${s.mode === 'free' ? 'sel' : ''}" data-mode="free"><b>Libre</b><small>Sans pression : réapparition illimitée.</small></button></div>
-      <h3>Biome</h3><div class="grid">${BIOME_IDS.map((id) => `<button class="opt ${s.biome === id ? 'sel' : ''} ${lock(id) ? 'lock' : ''}" data-biome="${id}"><b>${bi(id).name}</b><small>${lock(id) ? '🔒 ' + BIOME_REP[id] + ' de réputation' : bi(id).desc}</small></button>`).join('')}</div>
-      <h3>Niveau</h3><div class="grid">${DIFFS.map((d) => `<button class="opt ${s.diff === d.id ? 'sel' : ''} ${!diffUnlocked(d) ? 'lock' : ''}" data-diff="${d.id}"><b><span class="dot" style="background:${d.col}"></span> ${d.name}</b><small>${diffUnlocked(d) ? `${d.len} m · ${d.lives} vies` : '🔒 ' + d.minRep + ' de réputation'}</small></button>`).join('')}</div>
-      <div class="row"><label class="field">Graine<input id="seed" maxlength="12" value="${s.seed}" /></label><button class="btn" data-a="dice">🎲 Aléatoire</button></div>
-      <div class="row"><button class="btn primary" data-a="go">Lancer la descente</button><button class="btn ghost" data-a="main">Retour</button></div></div>`;
+    this.root.innerHTML = `<div class="sheet"><div><p class="eyebrow">Nouvelle descente</p><h2>Choisir une piste</h2></div>
+      <div><h3>Mode</h3><div class="grid"><button class="opt ${s.mode === 'run' ? 'sel' : ''}" data-mode="run"><b>Run</b><small>Vies limitées. Fin de run : résultats.</small></button><button class="opt ${s.mode === 'free' ? 'sel' : ''}" data-mode="free"><b>Libre</b><small>Réapparition illimitée.</small></button></div></div>
+      <div><h3>Secteur</h3><div class="grid">${BIOME_IDS.map((id) => `<button class="opt ${s.biome === id ? 'sel' : ''} ${lock(id) ? 'lock' : ''}" data-biome="${id}"><b>${bi(id).name}</b><small>${lock(id) ? 'Verrouillé : ' + BIOME_REP[id] + ' de réputation' : bi(id).desc}</small></button>`).join('')}</div></div>
+      <div><h3>Niveau de piste</h3><div class="grid">${DIFFS.map((d) => `<button class="opt ${s.diff === d.id ? 'sel' : ''} ${!diffUnlocked(d) ? 'lock' : ''}" data-diff="${d.id}"><b>${losange(d.id)} ${d.name}</b><small>${diffUnlocked(d) ? `${d.len} m · ${d.lives} vies` : 'Verrouillée : ' + d.minRep + ' de réputation'}</small></button>`).join('')}</div></div>
+      <div class="row"><label class="field">Graine<input id="seed" maxlength="12" value="${s.seed}" /></label><button class="btn" data-a="dice">Autre graine</button></div>
+      <div class="actions"><button class="btn ghost" data-a="main">Retour</button><button class="btn primary" data-a="go">Lancer la descente</button></div></div>`;
     this.root.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { s.mode = b.dataset.mode; this.setup(); }));
     this.root.querySelectorAll('[data-biome]').forEach((b) => (b.onclick = () => { if (!lock(b.dataset.biome)) { s.biome = b.dataset.biome; this.setup(); } }));
     this.root.querySelectorAll('[data-diff]').forEach((b) => (b.onclick = () => { const d = DIFFS.find((x) => x.id === b.dataset.diff); if (diffUnlocked(d)) { s.diff = d.id; this.setup(); } }));
@@ -46,24 +82,42 @@ export class Menu {
   }
 
   help() {
-    this.root.innerHTML = `<div class="card"><p class="eyebrow">Commandes</p><h2>Clavier AZERTY (comme Trottinette Freestyle)</h2><table class="keys">${KEYS.map(([k, a]) => `<tr><td>${k.split(' / ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</td><td>${a}</td></tr>`).join('')}</table>
-      <p class="lede">Manette : stick gauche = direction (en l'air : rotations et flips), A = saut, RT = pédaler, LT = frein avant, croix gauche = frein arrière, stick droit = caméra (en l'air : barre et vélo de côté), B = sans les mains, Y = vue, X = recommencer, LB = revert, RB = manual, croix haut = tabletop, croix bas = superman, Start = pause.</p>
-      <div class="row"><button class="btn primary" data-a="${this.back || 'main'}">Retour</button></div></div>`;
+    this.root.innerHTML = `<div class="sheet"><div><p class="eyebrow">Aide</p><h2>Commandes</h2></div>
+      <div><h3>Clavier (AZERTY)</h3><table class="keys">${KEYS.map(([k, a]) => `<tr><td>${k.split(' / ').map((x) => `<kbd>${x}</kbd>`).join(' ')}</td><td>${a}</td></tr>`).join('')}</table></div>
+      <div><h3>Manette</h3><p class="lede">Stick gauche : direction (en l'air : rotations et flips). A : saut. RT : pédaler. LT : frein avant. Croix gauche : frein arrière. Stick droit : caméra (en l'air : barre et vélo de côté). B : sans les mains. Y : vue. X : recommencer. LB : revert. RB : manual. Croix haut : tabletop. Croix bas : superman. Start : pause.</p></div>
+      <div class="actions"><button class="btn ghost" data-a="${this.back || 'main'}">Retour</button></div></div>`;
     this._bind();
   }
 
   settings() {
-    this.root.innerHTML = `<div class="card small"><p class="eyebrow">Réglages</p><h2>Audio &amp; effets</h2>
-      <label class="row"><input type="checkbox" id="blur" ${save.settings.blur ? 'checked' : ''} /> Flou radial en vitesse</label>
-      <label class="field">Volume <input type="range" id="vol" min="0" max="100" value="${Math.round(save.settings.volume * 100)}" style="text-transform:none" /></label>
-      <div class="row"><button class="btn" data-a="reset">Effacer la sauvegarde</button><button class="btn primary" data-a="${this.back || 'main'}">Retour</button></div></div>`;
+    const guide = document.documentElement.dataset.guide === '1' ? setting('guide', 'Guidage', [['haut', 'Flèche en haut'], ['sol', 'Tracé au sol'], ['both', 'Les deux'], ['none', 'Rien']], Q.guide) : '';
+    this.root.innerHTML = `<div class="sheet two"><div><p class="eyebrow">Options</p><h2>Réglages</h2></div>
+      <div><h3>Audio et effets</h3>
+        <label class="setting"><span>Flou radial en vitesse</span><input type="checkbox" id="blur" ${save.settings.blur ? 'checked' : ''} /></label>
+        <label class="setting"><span>Volume</span><input type="range" id="vol" min="0" max="100" value="${Math.round(save.settings.volume * 100)}" /></label></div>
+      <div><h3>Image</h3>
+        ${setting('mode', 'Qualité', [['auto', 'Auto'], ['haut', 'Haute'], ['moyen', 'Moyenne'], ['bas', 'Basse']], Q.mode)}
+        ${setting('shadows', 'Ombres', [['1', 'Oui'], ['0', 'Non']], Q.shadows ? '1' : '0')}
+        ${setting('dist', 'Distance d\'affichage', [['court', 'Courte'], ['normal', 'Normale'], ['long', 'Longue']], Q.dist)}
+        ${setting('small', 'Petits détails', [['1', 'Oui'], ['0', 'Non']], Q.small ? '1' : '0')}
+        ${setting('fps30', 'Images par seconde', [['0', '60'], ['1', '30']], Q.fps30 ? '1' : '0')}
+        ${guide}</div>
+      <div class="actions"><button class="btn ghost" data-a="reset">Effacer la sauvegarde</button><button class="btn primary" data-a="${this.back || 'main'}">Retour</button></div></div>`;
     this.root.querySelector('#blur').onchange = (e) => { save.settings.blur = e.target.checked; persist(); this.h.setBlur(e.target.checked); };
     this.root.querySelector('#vol').oninput = (e) => { save.settings.volume = e.target.value / 100; persist(); this.h.setVolume(save.settings.volume); };
+    this.root.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => {
+      const k = b.dataset.q, v = b.dataset.v;
+      if (k === 'mode' || k === 'dist' || k === 'guide') Q[k] = v; else if (k === 'shadows' || k === 'small') Q[k] = v === '1'; else Q.fps30 = v === '1';
+      saveQ(); dispatchEvent(new CustomEvent('gamesettings', { detail: { ...Q } }));
+      b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }));
     this._bind({ reset: () => { if (confirm('Effacer toute la progression ?')) { localStorage.removeItem('downhill-riders:v1'); location.reload(); } } });
   }
 
   pause() {
-    this.root.innerHTML = `<div class="card small"><p class="eyebrow">Pause</p><h2>En pause</h2><div class="row"><button class="btn primary" data-a="resume">Reprendre</button><button class="btn" data-a="restart">Recommencer la descente</button><button class="btn ghost" data-a="settings2">Audio &amp; effets</button><button class="btn ghost" data-a="quit">Abandonner</button></div></div>`;
+    this.root.classList.add('veil');
+    this.root.innerHTML = `<div class="sheet pause"><div><p class="eyebrow">Pause</p><h2>Ligne de Pente</h2></div>
+      <nav class="home-actions" style="width:100%"><button class="btn primary" data-a="resume">Continuer</button><button class="btn" data-a="restart">Recommencer la descente</button><button class="btn" data-a="settings2">Réglages</button><button class="btn" data-a="quit">Abandonner</button></nav></div>`;
     this._bind({ resume: () => this.h.resume(), restart: () => this.h.restart(), quit: () => this.h.quit(), help2: () => { this.back = 'pause'; this.help(); }, settings2: () => { this.back = 'pause'; this.settings(); } });
   }
 
