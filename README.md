@@ -6,13 +6,13 @@ VTT de descente freestyle façon Descenders : pistes générées à partir d'une
 
 ## Lancer
 
-Aucune installation, aucun build : servir le dossier `web/` et ouvrir `loisirs/downhill-riders/`.
+Aucune installation, aucun build : servir le dossier `web/` et ouvrir `loisirs/ligne-de-pente/`.
 
 ```bash
 npx --yes http-server . -p 5180 -c-1 -o
 ```
 
-puis http://localhost:5180/loisirs/downhill-riders/
+puis http://localhost:5180/loisirs/ligne-de-pente/
 
 ## Commandes (clavier AZERTY, mêmes touches que Trottinette Freestyle)
 
